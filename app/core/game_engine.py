@@ -767,7 +767,29 @@ class GameEngine:
                 for other in ranked
             ]
 
+        # Who has the lowest cost so far: role names only, no amounts. Unlike
+        # the leaderboard it is on by default, so it is the one ranking a
+        # player sees in a default game.
+        view["cost_leaders"] = (
+            self.cost_leaders() if visibility.show_cost_leader else None
+        )
+
         return view
+
+    def cost_leaders(self) -> list[str] | None:
+        """The roles tied for the lowest cost so far, in chain order.
+
+        A role's cost so far is its `cumulative_cost` at the last complete
+        week, compared to the cent: never the live `accumulated_cost`, which
+        already holds the open week's holding and backlog charge. Every role
+        tied for the lowest is listed, so no hidden tie-break decides who
+        leads. `None` before the first week closes.
+        """
+        if self.weeks_played == 0:
+            return None
+        costs = {role: round(self._previous_cumulative(role), 2) for role in ROLE_ORDER}
+        lowest = min(costs.values())
+        return [role.value for role in ROLE_ORDER if costs[role] == lowest]
 
     def host_view(self) -> dict:
         """The god view. Unredacted by design, and delivered with `emit_to_sid`.
@@ -823,6 +845,8 @@ class GameEngine:
             ),
             "roles": roles,
             "order_history": order_history,
+            # Sent to the host whatever `show_cost_leader` says.
+            "cost_leaders": self.cost_leaders(),
         }
 
     # --- persistence -------------------------------------------------------- #

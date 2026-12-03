@@ -36,6 +36,7 @@ HOST_VIEW_KEYS = {
     "chain_total_cost",
     "roles",
     "order_history",
+    "cost_leaders",
 }
 
 

@@ -448,3 +448,33 @@ def test_0002_downgrade_restores_the_0001_shape(
         "WHERE table_name = 'games' AND column_name = 'host_display_name'",
     )
     assert default == [(None,)]
+
+
+# --- 0003: game_configs.show_cost_leader -----------------------------------
+
+
+def _show_cost_leader_column(url: str) -> list[tuple[str, str | None]]:
+    return [
+        (row[0], row[1])
+        for row in _execute(
+            url,
+            "SELECT is_nullable, column_default FROM information_schema.columns "
+            "WHERE table_name = 'game_configs' AND column_name = 'show_cost_leader'",
+        )
+    ]
+
+
+def test_0003_adds_show_cost_leader_without_a_default_and_drops_it_on_downgrade(
+    blank_database: str, alembic: AlembicRunner
+) -> None:
+    """``show_cost_leader`` is NOT NULL with no database default once 0003 has
+    run (the backfill's default is dropped again); down to 0002 removes it."""
+    url = blank_database
+    alembic(url, "upgrade", "head")
+    assert _show_cost_leader_column(url) == [("NO", None)]
+
+    alembic(url, "downgrade", "0002")
+    assert _show_cost_leader_column(url) == []
+
+    alembic(url, "upgrade", "head")
+    assert _show_cost_leader_column(url) == [("NO", None)]

@@ -459,6 +459,7 @@ async def test_game_started_config_public_has_no_cost_delay_or_demand(
         "show_supply_line_prominently",
         "show_running_cost_to_players",
         "show_leaderboard_during_game",
+        "show_cost_leader",
         "max_order_quantity",
     }
     forbidden_fields = (

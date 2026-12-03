@@ -161,6 +161,11 @@ including the one that completes the week, so the console's "decided" marks tick
 arrive and the final week's console shows all four decided; the close then sends the new
 week's `host_state`.
 
+Both `your_state` and `host_state` carry `cost_leaders`: the roles tied for the lowest cost
+so far (last closed week, to the cent, chain order), `null` before the first week closes.
+Players get `null` when the host turned `visibility.show_cost_leader` off; the host always
+gets it. It names roles only, never amounts.
+
 Every event of a room leaves in `seq` order (`app/services/room_turn.py`): a handler takes the
 room's turn, its events are queued while the room's lock is still held and sent once it is
 released, by whoever is already sending that room or by the handler itself. Nothing is sent
@@ -414,7 +419,7 @@ app/
         ├── lobby.py            joining, seating, config, start_game
         └── play.py             orders, pause/resume, bots, ending a game
 
-alembic/                        env.py reads settings.db_url; versions/0001_postgres_baseline, 0002_games_host_user_id (head)
+alembic/                        env.py reads settings.db_url; versions/0001_postgres_baseline, 0002_games_host_user_id, 0003_game_configs_show_cost_leader (head)
 db/schema.postgres.sql          the generated DDL of head (`Novus/scripts/db/gen_ddl.py`)
 tests/
 ├── conftest.py                 FakeRedis, firebase_tokens, FakeSocketManager, the env pinning
