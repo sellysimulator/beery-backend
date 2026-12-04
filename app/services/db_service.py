@@ -389,6 +389,7 @@ class DbService:
                 show_supply_line_prominently=visibility.show_supply_line_prominently,
                 show_running_cost_to_players=visibility.show_running_cost_to_players,
                 show_leaderboard_during_game=visibility.show_leaderboard_during_game,
+                show_cost_leader=visibility.show_cost_leader,
                 max_order_quantity=visibility.max_order_quantity,
                 theta=_decimal(bot.theta),
                 alpha=_decimal(bot.alpha),

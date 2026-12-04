@@ -67,7 +67,8 @@ CREATE TABLE public.game_configs (
     beta numeric(6,4) NOT NULL,
     target_stock_multiplier numeric(6,4) NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    show_cost_leader boolean NOT NULL
 );
 CREATE SEQUENCE public.game_configs_id_seq
     AS integer

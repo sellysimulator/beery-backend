@@ -100,7 +100,7 @@ app/
     config_events.py what a saved config emits (socket and REST saves)
     errors.py        `@guarded(...)` decorator
     handlers/        auto-discovered: connection.py, lobby.py, play.py
-alembic/             env.py reads the URL from settings; versions/0001_postgres_baseline, 0002_games_host_user_id
+alembic/             env.py reads the URL from settings; versions/0001_postgres_baseline, 0002_games_host_user_id, 0003_game_configs_show_cost_leader
 db/                  schema.postgres.sql — generated DDL of head (scripts/db/gen_ddl.py)
 tests/               test_skeleton, test_auth, test_core, test_services, test_api,
                      test_sockets, test_models (dbschema), test_deploy
@@ -294,6 +294,13 @@ The handoff-hardening release deploys **backend first**, then the frontend in th
   is on spec §8.8's list of keys no room broadcast may carry, and `test_redaction.py` checks
   it. The frontend reads it as optional, so a frontend deployed ahead of this backend renders
   as before, but the intended order is still backend first.
+- **`cost_leaders`** (spec §6.5, §8.6): `GameEngine.cost_leaders()` names the roles tied
+  for the lowest `cumulative_cost` of the last **closed** week (never the live
+  `accumulated_cost`, which already holds the open week's charge), compared to the cent, in
+  `ROLE_ORDER`, `None` before the first close. `player_view` always has the key, `None`
+  when `visibility.show_cost_leader` (default on) is off; `host_view` carries it whatever
+  the setting. Role values only, no amounts, never in a room broadcast (`week_closed`).
+  The setting is a `game_configs` column (revision 0003, older games backfilled `false`).
 - **Error handling.** REST: `HTTPException` with a **string** `detail`, never `str(e)`;
   log with `logger.exception` and return a generic message. Sockets: apply `@guarded()`
   *under* `@sio.event` — `guarded("error")` for play (`{message, code}`), `guarded("join_error")`

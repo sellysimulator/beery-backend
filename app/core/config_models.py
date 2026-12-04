@@ -279,6 +279,9 @@ class VisibilityConfig(BaseModel):
     show_supply_line_prominently: bool = True
     show_running_cost_to_players: bool = True
     show_leaderboard_during_game: bool = False
+    # Players see which role has the lowest cost so far (`cost_leaders`,
+    # names only). The host's view carries it either way.
+    show_cost_leader: bool = True
     # `None` (sent as `0` or blank by the host form) means "no per-game cap";
     # the global `Limits.max_order_quantity` still applies.
     max_order_quantity: int | None = None
@@ -758,6 +761,7 @@ def _checked_visibility(raw: Any, limits: Limits) -> VisibilityConfig:
             "show_supply_line_prominently",
             "show_running_cost_to_players",
             "show_leaderboard_during_game",
+            "show_cost_leader",
         )
     }
     values["max_order_quantity"] = _optional_cap(

@@ -1696,6 +1696,7 @@ def test_boolean_game_flags_are_carried(flag: str, value: bool) -> None:
         "show_supply_line_prominently",
         "show_running_cost_to_players",
         "show_leaderboard_during_game",
+        "show_cost_leader",
     ],
 )
 @pytest.mark.parametrize("value", [True, False])

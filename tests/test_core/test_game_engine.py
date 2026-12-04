@@ -50,6 +50,7 @@ VISIBILITY_FLAGS = (
     "show_supply_line_prominently",
     "show_running_cost_to_players",
     "show_leaderboard_during_game",
+    "show_cost_leader",
 )
 
 
@@ -1025,11 +1026,11 @@ def test_customer_demand_series_absent_when_not_shared(role: Role) -> None:
 
 
 # --------------------------------------------------------------------------
-# All 64 visibility combinations
+# All 128 visibility combinations
 # --------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("combination", list(product([False, True], repeat=6)))
+@pytest.mark.parametrize("combination", list(product([False, True], repeat=7)))
 def test_no_order_quantity_leaks_under_any_visibility(
     combination: tuple[bool, ...],
 ) -> None:
@@ -1366,6 +1367,7 @@ def test_host_view_keys_and_unredacted_series() -> None:
         "chain_total_cost",
         "roles",
         "order_history",
+        "cost_leaders",
     }
     assert view["week"] == 1
     assert view["weeks_played"] == 0
@@ -1523,3 +1525,86 @@ def test_domain_modules_import_only_app_core_and_the_stdlib(
         assert name != "app.core.checks"
         assert not name.startswith("app.core.checks.")
         assert name != "app.core.firebase"
+
+
+# --------------------------------------------------------------------------
+# cost_leaders: who has the lowest cost so far (spec §6.5, §8.6)
+# --------------------------------------------------------------------------
+
+_FREE = {
+    "holding_cost_per_unit_week": 0.0,
+    "backlog_cost_per_unit_week": 0.0,
+    "fixed_order_cost": 0.0,
+    "unit_purchase_cost": 0.0,
+}
+
+
+def _expected_leaders(engine: GameEngine) -> list[str]:
+    """The lowest `cumulative_cost` of the last complete week, every tie."""
+    last = {r.role: round(r.cumulative_cost, 2) for r in engine.history}
+    lowest = min(last.values())
+    return [role.value for role in ROLE_ORDER if last[role] == lowest]
+
+
+def test_nobody_leads_on_cost_before_the_first_week_closes() -> None:
+    engine = GameEngine.start(make_config(duration_weeks=12), SEED)
+    assert engine.cost_leaders() is None
+    assert engine.player_view(Role.RETAILER)["cost_leaders"] is None
+    assert engine.host_view()["cost_leaders"] is None
+
+
+def test_the_role_with_the_lowest_cost_so_far_leads() -> None:
+    engine = GameEngine.start(
+        make_config(duration_weeks=12, per_role={Role.WHOLESALER: _FREE}), SEED
+    )
+    play_flat(engine, 4, 3)
+
+    assert engine.cost_leaders() == [Role.WHOLESALER.value]
+    assert engine.cost_leaders() == _expected_leaders(engine)
+    assert engine.player_view(Role.RETAILER)["cost_leaders"] == ["WHOLESALER"]
+    assert engine.host_view()["cost_leaders"] == ["WHOLESALER"]
+
+
+def test_every_role_tied_for_the_lowest_cost_is_named_in_chain_order() -> None:
+    # Given out of chain order: the answer is in chain order all the same.
+    per_role = {Role.DISTRIBUTOR: _FREE, Role.RETAILER: _FREE}
+    engine = GameEngine.start(make_config(duration_weeks=12, per_role=per_role), SEED)
+    play_flat(engine, 4, 2)
+
+    assert engine.cost_leaders() == ["RETAILER", "DISTRIBUTOR"]
+
+
+def test_the_open_week_does_not_count() -> None:
+    """The open week's holding and backlog are already in `accumulated_cost`;
+    the ranking reads the last complete week only, so nothing a player does
+    in the open week moves it."""
+    engine = GameEngine.start(
+        make_config(duration_weeks=12, per_role={Role.FACTORY: _FREE}), SEED
+    )
+    play_flat(engine, 4, 2)
+    before = engine.cost_leaders()
+    assert before == _expected_leaders(engine)
+
+    engine.submit_order(Role.RETAILER, 40)
+    engine.submit_order(Role.WHOLESALER, 0)
+    assert engine.cost_leaders() == before
+
+
+def test_show_cost_leader_off_hides_it_from_players_not_the_host() -> None:
+    config = make_config(
+        duration_weeks=12,
+        per_role={Role.WHOLESALER: _FREE},
+        visibility=VisibilityConfig(show_cost_leader=False),
+    )
+    engine = GameEngine.start(config, SEED)
+    play_flat(engine, 4, 2)
+
+    for role in ROLE_ORDER:
+        assert engine.player_view(role)["cost_leaders"] is None
+    assert engine.host_view()["cost_leaders"] == ["WHOLESALER"]
+
+
+def test_show_cost_leader_is_on_by_default_and_missing_means_on() -> None:
+    assert VisibilityConfig().show_cost_leader is True
+    # A room saved before the setting existed has no such key.
+    assert VisibilityConfig.model_validate({}).show_cost_leader is True
