@@ -25,12 +25,13 @@ from sqlalchemy.orm import Session
 
 from ...core.enums import ROLE_ORDER, Role
 from ...core.game_engine import WeekRecord
-from ...core.stats import compute_stats
+from ...core.stats import compute_highlights, compute_stats
 from ...db.session import get_db
 from ...models.game import DemandSeries, Game, GameConfigRow, Participant, Week
 from ...schemas.results import (
     ClaimRequest,
     ClaimResponse,
+    ResultsHighlights,
     ResultsResponse,
     RoleResult,
 )
@@ -184,6 +185,7 @@ def build_results_response(db: Session, game: Game) -> ResultsResponse:
         demand_variance=stats.demand_variance,
         per_role=per_role,
         preset_name=game_config.preset_name,
+        highlights=ResultsHighlights(**vars(compute_highlights(stats))),
     )
 
 
