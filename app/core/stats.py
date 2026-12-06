@@ -16,7 +16,14 @@ from dataclasses import dataclass
 from .enums import ROLE_ORDER, Role
 from .game_engine import WeekRecord
 
-__all__ = ["GameStats", "RoleStats", "compute_stats", "population_variance"]
+__all__ = [
+    "GameStats",
+    "Highlights",
+    "RoleStats",
+    "compute_highlights",
+    "compute_stats",
+    "population_variance",
+]
 
 
 @dataclass(frozen=True)
@@ -42,6 +49,19 @@ class GameStats:
     demand_variance: float
     chain_total_cost: float
     per_role: dict[Role, RoleStats]
+
+
+@dataclass(frozen=True)
+class Highlights:
+    """The results screen's three highlights (spec §9.8).
+
+    Each is every role tied for the best figure, in `ROLE_ORDER`, with no
+    tie-break: cost is one measure among three, so none of them is a winner.
+    """
+
+    lowest_cost: list[Role]
+    lowest_peak_backlog: list[Role]
+    calmest_orders: list[Role]
 
 
 def population_variance(values: Sequence[float]) -> float:
@@ -119,4 +139,29 @@ def compute_stats(
         demand_variance=demand_variance,
         chain_total_cost=sum(stats.total_cost for stats in per_role.values()),
         per_role=per_role,
+    )
+
+
+def _lowest(values: dict[Role, float]) -> list[Role]:
+    """Every role whose value is the lowest, in `ROLE_ORDER`."""
+    best = min(values.values())
+    return [role for role in ROLE_ORDER if values[role] == best]
+
+
+def compute_highlights(stats: GameStats) -> Highlights:
+    """The roles with the lowest total cost (to the cent), the lowest peak
+    backlog, and the calmest orders: the lowest order variance, which works
+    on constant demand too and ranks roles as the bullwhip ratio does
+    whenever demand varies. Variances are compared to six decimals, so float
+    noise never splits a tie.
+    """
+    roles = stats.per_role
+    return Highlights(
+        lowest_cost=_lowest({r: round(roles[r].total_cost, 2) for r in ROLE_ORDER}),
+        lowest_peak_backlog=_lowest(
+            {r: float(roles[r].peak_backlog) for r in ROLE_ORDER}
+        ),
+        calmest_orders=_lowest(
+            {r: round(roles[r].order_variance, 6) for r in ROLE_ORDER}
+        ),
     )

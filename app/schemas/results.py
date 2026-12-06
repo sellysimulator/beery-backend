@@ -23,6 +23,7 @@ __all__ = [
     "HostedGamesResponse",
     "MatchHistoryResponse",
     "MatchSummary",
+    "ResultsHighlights",
     "ResultsResponse",
     "RoleResult",
     "UserStatsResponse",
@@ -47,6 +48,14 @@ class RoleResult(BaseModel):
     cumulative_cost: list[float]
 
 
+class ResultsHighlights(BaseModel):
+    """Each list is every role tied for the best figure, in ROLE_ORDER."""
+
+    lowest_cost: list[Role]
+    lowest_peak_backlog: list[Role]
+    calmest_orders: list[Role]
+
+
 class ResultsResponse(BaseModel):
     # Additive: the stable id for `GET /games/id/{public_id}/results`. A room
     # code is recycled once the room expires; this is not.
@@ -63,6 +72,8 @@ class ResultsResponse(BaseModel):
     demand_variance: float
     per_role: list[RoleResult]  # in ROLE_ORDER
     preset_name: str | None
+    # Additive: the results screen's highlights (spec §9.8).
+    highlights: ResultsHighlights
 
 
 class ClaimRequest(BaseModel):

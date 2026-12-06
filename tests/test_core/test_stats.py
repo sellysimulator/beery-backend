@@ -22,7 +22,13 @@ from app.core.config_models import (
 from app.core.enums import ROLE_ORDER, Role
 from app.core.game_engine import GameEngine, GamePhase, WeekRecord
 from app.core.presets import get_preset
-from app.core.stats import GameStats, RoleStats, compute_stats, population_variance
+from app.core.stats import (
+    GameStats,
+    RoleStats,
+    compute_highlights,
+    compute_stats,
+    population_variance,
+)
 
 SEED = 20260919
 
@@ -326,3 +332,80 @@ def test_compute_stats_is_a_pure_function_of_its_arguments() -> None:
     )
     assert first == second
     assert set(first.per_role) == set(ROLE_ORDER)
+
+
+# --------------------------------------------------------------------------
+# §9.8 -- the results screen's highlights
+# --------------------------------------------------------------------------
+
+
+def _role_stats(
+    role: Role, cost: float, peak_backlog: int, variance: float
+) -> RoleStats:
+    return RoleStats(
+        role=role,
+        total_cost=cost,
+        peak_inventory=0,
+        peak_backlog=peak_backlog,
+        weeks_in_backlog=0,
+        order_variance=variance,
+        bullwhip_ratio=None,
+        fill_rate=None,
+        average_order=0.0,
+    )
+
+
+def _stats(rows: dict[Role, tuple[float, int, float]]) -> GameStats:
+    per_role = {role: _role_stats(role, *rows[role]) for role in ROLE_ORDER}
+    return GameStats(
+        weeks_played=1,
+        demand_variance=0.0,
+        chain_total_cost=sum(row[0] for row in rows.values()),
+        per_role=per_role,
+    )
+
+
+def test_highlights_name_the_single_best_role_for_each_measure() -> None:
+    highlights = compute_highlights(
+        _stats(
+            {
+                Role.RETAILER: (120.0, 9, 4.0),
+                Role.WHOLESALER: (95.5, 12, 7.5),
+                Role.DISTRIBUTOR: (130.0, 3, 9.0),
+                Role.FACTORY: (200.0, 20, 1.25),
+            }
+        )
+    )
+    assert highlights.lowest_cost == [Role.WHOLESALER]
+    assert highlights.lowest_peak_backlog == [Role.DISTRIBUTOR]
+    assert highlights.calmest_orders == [Role.FACTORY]
+
+
+def test_highlights_list_every_tie_in_chain_order() -> None:
+    highlights = compute_highlights(
+        _stats(
+            {
+                Role.FACTORY: (50.004, 0, 2.0000001),
+                Role.RETAILER: (50.0, 0, 2.0),
+                Role.WHOLESALER: (60.0, 4, 3.0),
+                Role.DISTRIBUTOR: (50.001, 0, 2.0),
+            }
+        )
+    )
+    assert highlights.lowest_cost == [Role.RETAILER, Role.DISTRIBUTOR, Role.FACTORY]
+    assert highlights.lowest_peak_backlog == [
+        Role.RETAILER,
+        Role.DISTRIBUTOR,
+        Role.FACTORY,
+    ]
+    assert highlights.calmest_orders == [Role.RETAILER, Role.DISTRIBUTOR, Role.FACTORY]
+
+
+def test_calmest_orders_works_on_constant_demand_where_the_ratio_is_null() -> None:
+    config = make_config(demand=ConstantDemand(value=4), duration_weeks=8)
+    engine = GameEngine.start(config, SEED)
+    drive_flat(engine, [4] * 8)
+
+    stats = stats_of(engine)
+    assert all(stats.per_role[role].bullwhip_ratio is None for role in ROLE_ORDER)
+    assert compute_highlights(stats).calmest_orders == list(ROLE_ORDER)

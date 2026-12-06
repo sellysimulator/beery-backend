@@ -178,6 +178,31 @@ def test_bullwhip_ratio_is_null_for_constant_demand(
 
 
 # ---------------------------------------------------------------------------
+# Highlights (spec §9.8)
+# ---------------------------------------------------------------------------
+
+
+def test_highlights_name_the_best_roles_from_the_per_role_figures(
+    api_client, session_factory, fake_redis
+):
+    game = persist_full_game(session_factory, duration_weeks=8, seed=5)
+
+    payload = api_client.get(RESULTS_BY_ID_URL(game["public_id"])).json()
+
+    per_role = payload["per_role"]
+
+    def lowest(key: str, places: int) -> list[str]:
+        best = min(round(r[key], places) for r in per_role)
+        return [r["role"] for r in per_role if round(r[key], places) == best]
+
+    assert payload["highlights"] == {
+        "lowest_cost": lowest("total_cost", 2),
+        "lowest_peak_backlog": lowest("peak_backlog", 0),
+        "calmest_orders": lowest("order_variance", 6),
+    }
+
+
+# ---------------------------------------------------------------------------
 # No route by room code
 # ---------------------------------------------------------------------------
 

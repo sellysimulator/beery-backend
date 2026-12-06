@@ -301,6 +301,10 @@ The handoff-hardening release deploys **backend first**, then the frontend in th
   when `visibility.show_cost_leader` (default on) is off; `host_view` carries it whatever
   the setting. Role values only, no amounts, never in a room broadcast (`week_closed`).
   The setting is a `game_configs` column (revision 0003, older games backfilled `false`).
+- **`highlights`** (spec §9.8, D25) on `ResultsResponse`: `core/stats.compute_highlights`
+  over `compute_stats`, the roles tied for the lowest `total_cost` (to the cent),
+  `peak_backlog` and `order_variance` (six decimals), in `ROLE_ORDER`. Additive, computed on
+  read (no column, so old games have it too); roles only, never an amount or a winner.
 - **Error handling.** REST: `HTTPException` with a **string** `detail`, never `str(e)`;
   log with `logger.exception` and return a generic message. Sockets: apply `@guarded()`
   *under* `@sio.event` — `guarded("error")` for play (`{message, code}`), `guarded("join_error")`
